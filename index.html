@@ -334,3 +334,131 @@
       </section>
 
       <section id="tab-target" class="tab-section hidde
+function selectRep(id) { if (!isAdmin()) return; activeRepId = id; repInvoicePreselectedCustomerId = null; renderRepsPage(); }
+function switchRepSubTab(t) { activeRepSubTab = t; renderRepsPage(); }
+function changeRepReportDate(v) { repReportDate = v || todayStr; renderRepsPage(); }
+
+function renderRepsPage() {
+  const sel = document.getElementById('reps-selector'); if (!sel) return;
+  if (!isAdmin() && currentSession) activeRepId = currentSession.repId;
+  else if (!state.reps.find(r => r.id === activeRepId) && state.reps.length) activeRepId = state.reps[0].id;
+
+  if (isAdmin()) {
+    sel.innerHTML = state.reps.map(r => {
+      const act = r.id === activeRepId, tc = Object.values(r.custody || {}).reduce((s, q) => s + (Number(q) || 0), 0);
+      return `<button onclick="selectRep(${r.id})" class="px-4 py-2.5 rounded-xl text-sm font-extrabold border transition flex items-center gap-2 ${act ? 'ef-gradient text-white border-blue-900 shadow-md' : 'bg-white text-slate-700 border-slate-200'}"><span>${r.name}</span><span class="text-[11px] px-2 py-0.5 rounded-full ${act ? 'bg-amber-400 text-slate-900' : 'bg-slate-100 text-slate-600'}">${fmt(tc)} ك</span></button>`;
+    }).join('');
+  }
+  ['daily', 'invoices', 'customers'].forEach(st => {
+    const b = document.getElementById('rep-sub-' + st); if (!b) return;
+    b.className = activeRepSubTab === st ? 'py-2.5 px-3 rounded-xl text-xs md:text-sm font-extrabold bg-blue-900 text-white shadow-sm transition' : 'py-2.5 px-3 rounded-xl text-xs md:text-sm font-bold text-slate-600 hover:bg-slate-100 transition';
+  });
+  const rep = state.reps.find(r => r.id === activeRepId), ws = document.getElementById('rep-workspace');
+  if (!rep || !ws) return;
+  if (activeRepSubTab === 'daily') renderRepDailyTab(rep, ws);
+  else if (activeRepSubTab === 'invoices') renderRepInvoicesTab(rep, ws);
+  else renderRepCustomersTab(rep, ws);
+}
+
+function computeRepDailyReport(rep, dt) {
+  const byP = {};
+  state.products.forEach(p => byP[p.id] = { id: p.id, name: p.name, price: p.repPrice || 0, loaded: 0, sold: 0, soldValue: 0, returned: 0, currentCustody: Number(rep.custody[p.id]) || 0 });
+  const dayInvs = [], dayCols = []; let invTot = 0, invPaid = 0, invCred = 0, colTot = 0;
+  state.transactions.forEach(tx => {
+    if (tx.repId !== rep.id || (tx.dateStr || tx.invoiceDate || '') !== dt) return;
+    if (tx.type === 'تحميل مندوب') (tx.items || []).forEach(it => { const r = byP[it.productId] || Object.values(byP).find(x => x.name === it.productName); if (r) r.loaded += Number(it.qty) || 0; });
+    else if (tx.type === 'فاتورة عميل مندوب') {
+      dayInvs.push(tx); invTot += Number(tx.totalAmount) || 0; invPaid += Number(tx.paidAmount) || 0; invCred += Number(tx.creditAmount) || 0;
+      (tx.items || []).forEach(it => { const r = byP[it.productId] || Object.values(byP).find(x => x.name === it.productName); if (r) { r.sold += Number(it.qty) || 0; r.soldValue += (Number(it.qty) || 0) * (Number(it.price) || 0); } });
+    } else if (tx.type === 'تحصيل آجل عميل') { dayCols.push(tx); colTot += Number(tx.amount) || 0; }
+    else if (tx.type === 'مرتجع راجع مندوب') (tx.items || []).forEach(it => { const r = byP[it.productId] || Object.values(byP).find(x => x.name === it.productName); if (r) r.returned += Number(it.qty ?? it.healthyQty) || 0; });
+  });
+  return { byProduct: Object.values(byP), dayInvoices: dayInvs, dayCollections: dayCols, invoicesTotal: invTot, invoicesPaid: invPaid, invoicesCredit: invCred, collectionsTotal: colTot, totalWasselToday: invPaid + colTot, totalCustsDebt: (rep.customers || []).reduce((s, c) => s + (Number(c.balanceDue) || 0), 0) };
+}
+
+function renderRepDailyTab(rep, container) {
+  const rpt = computeRepDailyReport(rep, repReportDate), ce = Object.entries(rep.custody || {}).filter(([, q]) => q > 0);
+  const chips = ce.length ? ce.map(([pid, q]) => { const p = state.products.find(x => x.id == pid); return `<span class="bg-blue-50 text-blue-900 border border-blue-200 px-3 py-1 rounded-xl text-xs font-extrabold">${p ? p.name : 'صنف'}: ${fmt(q)} ك</span>`; }).join(' ') : '<span class="text-xs text-slate-400 font-semibold">العربية فارغة حالياً</span>';
+  const pRows = rpt.byProduct.map(r => `<tr class="hover:bg-slate-50"><td class="p-3 font-extrabold">${r.name}</td><td class="p-3 font-bold text-blue-800">${fmt(r.loaded)}</td><td class="p-3 font-bold text-slate-600">${fmt(r.returned)}</td><td class="p-3 font-bold text-amber-600">${fmt(r.currentCustody)}</td><td class="p-3 font-black text-emerald-700 bg-emerald-50/50">${fmt(r.sold)}</td><td class="p-3 font-extrabold">${fmt(r.soldValue)} ج</td></tr>`).join('');
+  const tL = rpt.byProduct.reduce((s, x) => s + x.loaded, 0), tR = rpt.byProduct.reduce((s, x) => s + x.returned, 0), tS = rpt.byProduct.reduce((s, x) => s + x.sold, 0), tC = rpt.byProduct.reduce((s, x) => s + x.currentCustody, 0);
+  const iRows = rpt.dayInvoices.map(inv => `<tr class="hover:bg-slate-50"><td class="p-3 font-black text-blue-900">#${inv.invoiceSerial}</td><td class="p-3 font-bold">${inv.customerName}</td><td class="p-3 text-xs text-slate-600">${(inv.items || []).map(i => `${i.productName}(${i.qty})`).join('، ')}</td><td class="p-3 font-extrabold">${fmt(inv.totalAmount)} ج</td><td class="p-3 font-bold text-emerald-700">${fmt(inv.paidAmount)} ج</td><td class="p-3 font-bold text-rose-600">${fmt(inv.creditAmount)} ج</td><td class="p-3 text-center"><button onclick="openRepInvoicePrintModal(${rep.id}, ${inv.id})" class="bg-slate-100 px-2.5 py-1 rounded-lg text-xs font-bold">تفريد وطباعة</button></td></tr>`).join('');
+  const admBtns = isAdmin() ? `<div class="flex flex-wrap gap-2"><button onclick="openLoadRepModal(${rep.id})" class="bg-blue-700 text-white px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold shadow">+ تحميل عربية</button><button onclick="openReturnRepModal(${rep.id})" class="bg-amber-500 text-slate-950 px-4 py-2.5 rounded-xl text-xs md:text-sm font-extrabold shadow">راجع آخر النهار</button></div>` : '<span class="text-xs font-bold text-slate-400 bg-slate-100 px-3 py-1.5 rounded-xl">التحميل والراجع من المدير</span>';
+
+  container.innerHTML = `
+    <div class="bg-white p-5 rounded-2xl shadow-sm border space-y-4"><div class="flex flex-wrap justify-between items-center gap-3"><div><h3 class="font-black text-lg">${rep.name}</h3><p class="text-xs text-slate-500">العهدة الحالية على العربية</p></div>${admBtns}</div><div class="flex flex-wrap gap-2 pt-2 border-t">${chips}</div></div>
+    <div class="flex flex-wrap justify-between items-center gap-3 bg-white p-4 rounded-2xl shadow-sm border"><div class="flex items-center gap-3"><h3 class="font-extrabold">تقرير اليومية</h3><input type="date" value="${repReportDate}" onchange="changeRepReportDate(this.value)" class="border rounded-xl px-3 py-1.5 text-xs font-bold"></div><button onclick="printRepDailyReport(${rep.id})" class="bg-blue-950 text-white px-4 py-2 rounded-xl text-xs font-bold">طباعة تقرير اليومية</button></div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500 font-bold">إجمالي فواتير اليوم</p><p class="text-xl font-black text-blue-900 mt-1">${fmt(rpt.invoicesTotal)} ج</p></div>
+      <div class="bg-emerald-50 p-4 rounded-2xl shadow-sm border border-emerald-200"><p class="text-xs text-emerald-800 font-bold">إجمالي الواصل اليوم</p><p class="text-xl font-black text-emerald-700 mt-1">${fmt(rpt.totalWasselToday)} ج</p><p class="text-[10px] text-emerald-700">فواتير: ${fmt(rpt.invoicesPaid)} + تحصيل: ${fmt(rpt.collectionsTotal)}</p></div>
+      <div class="bg-rose-50 p-4 rounded-2xl shadow-sm border border-rose-200"><p class="text-xs text-rose-800 font-bold">الآجل اليوم</p><p class="text-xl font-black text-rose-700 mt-1">${fmt(rpt.invoicesCredit)} ج</p></div>
+      <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500 font-bold">إجمالي مديونية العملاء</p><p class="text-xl font-black mt-1">${fmt(rpt.totalCustsDebt)} ج</p></div>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm border overflow-hidden"><div class="p-4 border-b"><h4 class="font-extrabold">إجمالي كل صنف (${repReportDate})</h4></div><div class="overflow-x-auto"><table class="w-full text-sm text-right"><thead class="bg-blue-950 text-white text-xs"><tr><th class="p-3">الصنف</th><th class="p-3">التحميل</th><th class="p-3">الراجع</th><th class="p-3">متبقي</th><th class="p-3">المباع</th><th class="p-3">القيمة</th></tr></thead><tbody class="divide-y">${pRows}</tbody><tfoot class="bg-slate-100 font-black text-xs"><tr><td class="p-3">الإجمالي</td><td class="p-3">${fmt(tL)}</td><td class="p-3">${fmt(tR)}</td><td class="p-3">${fmt(tC)}</td><td class="p-3 text-emerald-700">${fmt(tS)}</td><td class="p-3">${fmt(rpt.invoicesTotal)} ج</td></tr></tfoot></table></div></div>
+    <div class="bg-white rounded-2xl shadow-sm border overflow-hidden"><div class="p-4 border-b flex justify-between items-center"><h4 class="font-extrabold">فواتير اليوم (${rpt.dayInvoices.length})</h4><button onclick="switchRepSubTab('invoices')" class="text-xs font-bold text-blue-700 underline">+ عمل فاتورة</button></div><div class="overflow-x-auto"><table class="w-full text-sm text-right"><thead class="bg-slate-50 text-xs"><tr><th class="p-3">رقم</th><th class="p-3">العميل</th><th class="p-3">الأصناف</th><th class="p-3">الإجمالي</th><th class="p-3">واصل</th><th class="p-3">آجل</th><th class="p-3 text-center">طباعة</th></tr></thead><tbody class="divide-y">${iRows || '<tr><td colspan="7" class="p-5 text-center text-slate-400 text-xs">لا توجد فواتير اليوم.</td></tr>'}</tbody></table></div></div>`;
+}
+
+function openLoadRepModal(repId) {
+  if (!isAdmin()) return; const rep = state.reps.find(r => r.id === repId);
+  const rows = state.products.map(p => `<div class="flex justify-between items-center py-2 border-b"><div><p class="font-bold text-sm">${p.name}</p><p class="text-xs text-slate-500">بالمخزن: ${fmt(p.stock)} | بالعربية: ${fmt(rep.custody[p.id] || 0)}</p></div><input type="number" min="0" max="${p.stock}" value="0" data-id="${p.id}" class="load-qty w-24 border rounded-lg px-2 py-1 text-center font-bold"></div>`).join('');
+  showModal(`تحميل عربية: ${rep.name}`, `<form onsubmit="submitLoadRep(event, ${repId})" class="space-y-4"><div><label class="text-xs font-bold">التاريخ</label><input type="date" id="load-date" value="${repReportDate}" required class="w-full border rounded-xl px-3 py-2 text-sm"></div><div class="max-h-64 overflow-y-auto">${rows}</div><button type="submit" class="w-full bg-blue-700 text-white py-2.5 rounded-xl font-bold">تأكيد التحميل</button></form>`);
+}
+function submitLoadRep(e, repId) {
+  e.preventDefault(); if (!isAdmin()) return;
+  const dt = document.getElementById('load-date').value || todayStr, items = [];
+  for (const inp of document.querySelectorAll('.load-qty')) {
+    const q = Number(inp.value) || 0; if (q <= 0) continue;
+    const p = state.products.find(x => x.id == inp.dataset.id); if (q > p.stock) return alert(`الكمية من (${p.name}) أكبر من المخزن!`);
+    items.push({ productId: p.id, productName: p.name, qty: q });
+  }
+  if (!items.length) return alert('أدخل كمية واحدة على الأقل.');
+  const rn = state.reps.find(r => r.id === repId)?.name || ''; repReportDate = dt;
+  commitChange(st => { const r = st.reps.find(x => x.id === repId); if (!r) return; items.forEach(it => { const p = st.products.find(x => x.id === it.productId); if (p) p.stock -= it.qty; r.custody[it.productId] = (r.custody[it.productId] || 0) + it.qty; }); st.transactions.unshift({ id: Date.now(), date: new Date().toLocaleString('ar-EG'), dateStr: dt, repId, repName: rn, type: 'تحميل مندوب', details: `${rn} | ${dt}`, items }); });
+  closeModal();
+}
+
+function openReturnRepModal(repId) {
+  if (!isAdmin()) return; const rep = state.reps.find(r => r.id === repId), ce = Object.entries(rep.custody || {}).filter(([, q]) => q > 0);
+  if (!ce.length) return alert('العربية فارغة حالياً.');
+  const rows = ce.map(([pid, q]) => { const p = state.products.find(x => x.id == pid); return `<div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl border rep-ret-row" data-id="${pid}" data-custody="${q}"><div><p class="font-bold text-sm">${p ? p.name : 'صنف'}</p><p class="text-xs text-blue-800 font-bold">بالعربية: ${fmt(q)}</p></div><input type="number" min="0" max="${q}" value="0" class="rr-qty w-24 border rounded-lg px-2 py-1.5 bg-white text-center font-bold"></div>`; }).join('');
+  showModal(`راجع آخر النهار: ${rep.name}`, `<form onsubmit="submitReturnRep(event, ${repId})" class="space-y-4"><div class="flex justify-between items-end gap-2"><div class="flex-1"><label class="text-xs font-bold">التاريخ</label><input type="date" id="ret-date" value="${repReportDate}" required class="w-full border rounded-xl px-3 py-2 text-sm"></div><button type="button" onclick="fillAllReturn()" class="bg-blue-100 text-blue-900 px-3 py-2 rounded-xl text-xs font-extrabold">إرجاع كل المتبقي</button></div><div class="space-y-2 max-h-64 overflow-y-auto">${rows}</div><button type="submit" class="w-full bg-amber-500 text-slate-950 py-2.5 rounded-xl font-black">اعتماد الراجع للمخزن</button></form>`);
+}
+function fillAllReturn() { document.querySelectorAll('.rep-ret-row').forEach(r => r.querySelector('.rr-qty').value = r.dataset.custody); }
+function submitReturnRep(e, repId) {
+  e.preventDefault(); if (!isAdmin()) return;
+  const dt = document.getElementById('ret-date').value || todayStr, items = [];
+  for (const r of document.querySelectorAll('.rep-ret-row')) {
+    const c = Number(r.dataset.custody), q = Number(r.querySelector('.rr-qty').value) || 0;
+    if (q > c) return alert('الراجع أكبر من المتبقي!');
+    if (q > 0) { const pid = Number(r.dataset.id), p = state.products.find(x => x.id === pid); items.push({ productId: pid, productName: p ? p.name : 'صنف', qty: q }); }
+  }
+  if (!items.length) return alert('أدخل كمية راجع.');
+  const rn = state.reps.find(r => r.id === repId)?.name || ''; repReportDate = dt;
+  commitChange(st => { const r = st.reps.find(x => x.id === repId); if (!r) return; items.forEach(it => { r.custody[it.productId] = Math.max(0, (r.custody[it.productId] || 0) - it.qty); const p = st.products.find(x => x.id === it.productId); if (p) p.stock += it.qty; }); st.transactions.unshift({ id: Date.now(), date: new Date().toLocaleString('ar-EG'), dateStr: dt, repId, repName: rn, type: 'مرتجع راجع مندوب', details: `راجع ${rn} | ${dt}`, items }); });
+  closeModal();
+}
+
+function renderRepInvoicesTab(rep, container) {
+  const opts = (rep.customers || []).map(c => `<option value="${c.id}" ${repInvoicePreselectedCustomerId == c.id ? 'selected' : ''}>${c.name} (عليه: ${fmt(c.balanceDue)} ج)</option>`).join('');
+  const rows = state.products.map(p => {
+    const onT = Number(rep.custody[p.id]) || 0;
+    return `<tr><td class="p-2.5"><div class="font-bold">${p.name}</div><div class="text-[11px] ${onT > 0 ? 'text-blue-700 font-bold' : 'text-slate-400'}">بالعربية: ${fmt(onT)}</div></td><td class="p-2"><input type="number" min="0" max="${onT}" value="0" data-id="${p.id}" oninput="calcRepInvoicePreview()" class="ri-qty w-20 border rounded-lg px-2 py-1 text-center font-bold"></td><td class="p-2"><input type="number" min="0" step="0.5" value="${p.repPrice || 0}" ${isAdmin() ? '' : 'readonly'} data-id="${p.id}" oninput="calcRepInvoicePreview()" class="ri-price w-20 border border-blue-300 rounded-lg px-2 py-1 text-center font-bold ${isAdmin() ? '' : 'bg-slate-100'}"></td><td class="p-2.5 font-extrabold ri-line-total" data-id="${p.id}">0 ج</td></tr>`;
+  }).join('');
+  const invs = state.transactions.filter(t => t.type === 'فاتورة عميل مندوب' && t.repId === rep.id).sort((a, b) => b.id - a.id);
+  const invHtml = invs.map(inv => `<tr class="hover:bg-slate-50"><td class="p-3 font-black text-blue-900">#${inv.invoiceSerial}</td><td class="p-3 text-xs font-bold">${inv.dateStr}</td><td class="p-3 font-bold">${inv.customerName}</td><td class="p-3"><div class="flex flex-wrap gap-1 max-w-xs">${(inv.items || []).map(i => `<span class="bg-slate-100 border px-2 py-0.5 rounded text-[11px] font-bold">${i.productName}: ${i.qty}</span>`).join(' ')}</div></td><td class="p-3 font-black">${fmt(inv.totalAmount)} ج</td><td class="p-3 font-bold text-emerald-700">${fmt(inv.paidAmount)} ج</td><td class="p-3 font-bold text-rose-600">${fmt(inv.creditAmount)} ج</td><td class="p-3 text-center whitespace-nowrap"><button onclick="openRepInvoicePrintModal(${rep.id}, ${inv.id})" class="bg-blue-50 text-blue-800 px-2.5 py-1 rounded-lg text-xs font-bold">تفريد / طباعة</button> ${isAdmin() ? `<button onclick="deleteRepInvoice(${rep.id}, ${inv.id})" class="bg-rose-50 text-rose-700 px-2.5 py-1 rounded-lg text-xs font-bold">حذف</button>` : ''}</td></tr>`).join('');
+
+  container.innerHTML = `
+    <form onsubmit="submitRepCustomerInvoice(event, ${rep.id})" class="bg-white p-5 rounded-2xl shadow-sm border space-y-4">
+      <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3"><h3 class="font-extrabold">فاتورة عميل جديدة (${rep.name})</h3><button type="button" onclick="openAddRepCustomerModal(${rep.id})" class="bg-slate-900 text-white px-3 py-1.5 rounded-xl text-xs font-bold">+ عميل جديد</button></div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4"><div><label class="text-xs font-bold">العميل</label><select id="ri-customer" required class="w-full border rounded-xl px-3 py-2 text-sm font-bold bg-white"><option value="">-- اختر العميل --</option>${opts}</select></div><div><label class="text-xs font-bold">التاريخ</label><input type="date" id="ri-date" value="${repReportDate}" required class="w-full border rounded-xl px-3 py-2 text-sm"></div></div>
+      <div class="overflow-x-auto border rounded-xl"><table class="w-full text-sm text-right"><thead class="bg-slate-50 text-xs"><tr><th class="p-2.5">الصنف</th><th class="p-2.5">الكمية</th><th class="p-2.5">السعر</th><th class="p-2.5">الإجمالي</th></tr></thead><tbody class="divide-y">${rows}</tbody></table></div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border items-center"><div><span class="text-xs text-slate-500 font-bold block">إجمالي الفاتورة</span><span id="ri-total-preview" class="text-2xl font-black text-blue-900">0 ج</span></div><div><label class="text-xs font-bold text-emerald-800 block">الواصل (نقدي)</label><input type="number" id="ri-paid" min="0" value="0" oninput="calcRepInvoiceCredit()" class="w-full border border-emerald-400 rounded-xl px-3 py-2 font-black text-lg text-emerald-800 bg-white"></div><div><span class="text-xs text-rose-700 font-bold block">الآجل</span><span id="ri-credit-preview" class="text-2xl font-black text-rose-600">0 ج</span></div></div>
+      <button type="submit" class="w-full bg-blue-700 text-white py-3 rounded-xl font-extrabold shadow">اعتماد الفاتورة</button>
+    </form>
+    <div class="bg-white rounded-2xl shadow-sm border overflow-hidden"><div class="p-4 border-b"><h3 class="font-extrabold">سجل فواتير (${rep.name})</h3></div><div class="overflow-x-auto"><table class="w-full text-sm text-right"><thead class="bg-blue-950 text-white text-xs"><tr><th class="p-3">رقم</th><th class="p-3">التاريخ</th><th class="p-3">العميل</th><th class="p-3">تفريد الفاتورة</th><th class="p-3">الإجمالي</th><th class="p-3">واصل</th><th class="p-3">آجل</th><th class="p-3 text-center">إجراءات</th></tr></thead><tbody class="divide-y">${invHtml || '<tr><td colspan="8" class="p-6 text-center text-slate-400">لا توجد فواتير.</td></tr>'}</tbody></table></div></div>`;
+}
+
+let currentRiTotal = 0;
+function calcRepInvoicePreview() {
+  let t = 0;
+  document.querySelectorAll('.ri-qty').forEach(inp => { const id = inp.dataset.id, q = Number(inp.value) || 0, pr = Number(document.querySelector(`.ri-price[data-id="${id}"]`).value) || 0; t += q * pr; document.querySelector(`.ri-line-total[data-id="${id}"]`).textContent = `${fmt(q * pr)} ج`; });
+  currentRiTotal = t; document.getElementById('ri-total-preview').textContent = `${fmt(t)} ج
