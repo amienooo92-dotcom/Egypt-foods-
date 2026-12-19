@@ -1,464 +1,196 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>وكالة إيجيبت فودز | النظام المتكامل</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
-  <style>
-    body { font-family: 'Cairo', sans-serif; background-color: #f1f5f9; color: #0f172a; }
-    .ef-gradient { background: linear-gradient(135deg, #0b1f4d 0%, #1b4cb7 100%); }
-    .nav-active { background-color: rgba(255, 255, 255, 0.18); border-bottom: 3px solid #f59e0b; color: #ffffff; }
-    .mob-active { color: #1b4cb7; font-weight: 800; }
-    .mob-active svg { stroke-width: 2.4; }
-  </style>
-</head>
-<body class="pb-24 md:pb-8">
-
-  <div id="print-area" class="hidden print:block p-6 bg-white text-black"></div>
-
-  <section id="login-screen" class="min-h-screen ef-gradient flex items-center justify-center p-4 print:hidden">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 md:p-8 shadow-2xl space-y-6">
-      <div class="text-center space-y-2">
-        <div id="login-logo-box" class="w-16 h-16 mx-auto rounded-2xl bg-slate-50 border border-slate-200 p-1.5 flex items-center justify-center shadow-sm overflow-hidden"></div>
-        <h1 class="text-2xl font-black text-blue-950">وكالة إيجيبت فودز</h1>
-        <p id="login-subtitle" class="text-xs font-bold text-slate-500">اختر النسخة وأدخل الرقم السري للدخول</p>
+<main class="max-w-7xl mx-auto px-4 py-6 space-y-6 print:hidden">
+  <section id="tab-dashboard" class="tab-section hidden">
+    <div class="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
+      <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/60">
+        <h2 class="text-lg font-extrabold text-slate-800">رصيد المخزن</h2>
+        <span class="text-xs text-slate-500 font-bold">الوحدة: كرتونة</span>
       </div>
+      <table class="w-full text-right">
+        <thead class="bg-blue-950 text-white text-sm"><tr><th class="p-4 font-bold">الصنف</th><th class="p-4 font-bold text-left">الرصيد</th></tr></thead>
+        <tbody id="dashboard-stock-table" class="divide-y divide-slate-100 text-base"></tbody>
+      </table>
+    </div>
+  </section>
 
-      <form onsubmit="handleLogin(event)" class="space-y-4">
-        <div id="login-role-wrapper">
-          <label class="block text-xs font-bold text-slate-700 mb-1.5">اختر الحساب / النسخة</label>
-          <select id="login-account-select" class="w-full border border-slate-300 rounded-xl px-3 py-3 text-sm font-extrabold text-slate-800 bg-slate-50 focus:ring-2 focus:ring-blue-700 outline-none"></select>
-        </div>
-
-        <div id="login-locked-badge" class="hidden bg-blue-50 border border-blue-200 text-blue-900 p-3 rounded-xl text-center font-extrabold text-sm"></div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1.5">الرقم السري (PIN)</label>
-          <input type="password" inputmode="numeric" id="login-pin" required placeholder="أدخل الرقم السري" class="w-full border border-slate-300 rounded-xl px-3 py-3 text-center text-xl font-black tracking-widest focus:ring-2 focus:ring-blue-700 outline-none">
-        </div>
-
-        <p id="login-error" class="hidden text-xs font-bold text-rose-600 text-center"></p>
-
-        <button type="submit" class="w-full ef-gradient text-white py-3.5 rounded-xl font-extrabold text-base shadow-lg hover:opacity-95 transition">
-          دخول للبرنامج
-        </button>
-      </form>
-
-      <div id="login-demo-hint" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-500 text-center leading-relaxed">
-        الأرقام الافتراضية: المدير (<b>9999</b>) • محمد جبالي (<b>1111</b>) • محمود إمام (<b>2222</b>)
+  <section id="tab-prices" class="tab-section hidden space-y-6">
+    <div class="flex flex-wrap justify-between items-center gap-3">
+      <div><h2 class="text-xl font-extrabold text-slate-800">قائمة الأسعار المعتمدة</h2><p class="text-xs text-slate-500">أسعار الاستلام من الشركة، أسعار المناديب، وأسعار الجملة المباشرة</p></div>
+      <div class="flex gap-2">
+        <button onclick="openAddProductModal()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl text-sm font-bold">+ إضافة صنف</button>
+        <button onclick="saveAllPrices()" class="bg-blue-700 hover:bg-blue-800 text-white px-5 py-2 rounded-xl text-sm font-bold shadow">حفظ جميع الأسعار</button>
+      </div>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-right">
+          <thead class="bg-blue-950 text-white text-xs"><tr><th class="p-3.5">الصنف</th><th class="p-3.5">سعر الشركة</th><th class="p-3.5">سعر المندوب</th><th class="p-3.5">سعر الجملة</th><th class="p-3.5">ربح المندوب</th><th class="p-3.5">ربح الجملة</th><th class="p-3.5">حد التنبيه</th></tr></thead>
+          <tbody id="prices-table-body" class="divide-y divide-slate-100"></tbody>
+        </table>
       </div>
     </div>
   </section>
 
-  <div id="app-shell" class="hidden">
-
-    <header class="ef-gradient text-white shadow-lg sticky top-0 z-30 print:hidden">
-      <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center gap-3">
-        <div class="flex items-center gap-3">
-          <div id="brand-logo-box" class="w-11 h-11 rounded-xl bg-white p-1 flex items-center justify-center shadow-md overflow-hidden shrink-0"></div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h1 class="font-extrabold text-sm md:text-lg tracking-tight">وكالة إيجيبت فودز</h1>
-              <span id="cloud-status-badge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-slate-900">حفظ محلي</span>
-            </div>
-            <p id="header-user-role" class="text-xs text-blue-200 font-semibold"></p>
-          </div>
-        </div>
-
-        <nav id="admin-desktop-nav" class="hidden md:flex items-center gap-1">
-          <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-blue-100 hover:bg-white/10 transition">الرئيسية</button>
-          <button onclick="switchTab('prices')" id="nav-prices" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-blue-100 hover:bg-white/10 transition">الأسعار</button>
-          <button onclick="switchTab('inbound')" id="nav-inbound" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-blue-100 hover:bg-white/10 transition">وارد الشركة</button>
-          <button onclick="switchTab('wholesale')" id="nav-wholesale" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-blue-100 hover:bg-white/10 transition">بيع الجملة</button>
-          <button onclick="switchTab('target')" id="nav-target" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-blue-100 hover:bg-white/10 transition">الهدف</button>
-          <button onclick="switchTab('reps')" id="nav-reps" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-blue-100 hover:bg-white/10 transition">المناديب</button>
-          <button onclick="switchTab('history')" id="nav-history" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-blue-100 hover:bg-white/10 transition">السجل</button>
-        </nav>
-
-        <button onclick="logout()" class="bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-xl text-xs font-bold shrink-0">
-          خروج
-        </button>
+  <section id="tab-inbound" class="tab-section hidden space-y-6">
+    <div class="flex flex-wrap justify-between items-center gap-3">
+      <div><h2 class="text-xl font-extrabold text-slate-800">استلام وارد الشركة (أذون العربيات)</h2><p class="text-xs text-slate-500">كل عربية بإذن تسلسلي على مستوى الشهر ومبلغها يُضاف للهدف</p></div>
+      <div class="bg-blue-950 text-white px-4 py-2 rounded-xl shadow-sm flex items-center gap-2">
+        <span class="text-xs text-blue-200">الإذن التالي:</span><span id="in-next-serial-badge" class="text-base font-black text-amber-400">إذن #1</span><span id="in-serial-month-badge" class="text-[11px] bg-white/15 px-2 py-0.5 rounded-md"></span>
       </div>
-    </header>
-
-    <main class="max-w-7xl mx-auto px-4 py-6 space-y-6 print:hidden">
-
-      <section id="tab-dashboard" class="tab-section hidden">
-        <div class="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
-          <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/60">
-            <h2 class="text-lg font-extrabold text-slate-800">رصيد المخزن</h2>
-            <span class="text-xs text-slate-500 font-bold">الوحدة: كرتونة</span>
-          </div>
-          <table class="w-full text-right">
-            <thead class="bg-blue-950 text-white text-sm">
-              <tr>
-                <th class="p-4 font-bold">الصنف</th>
-                <th class="p-4 font-bold text-left">الرصيد</th>
-              </tr>
-            </thead>
-            <tbody id="dashboard-stock-table" class="divide-y divide-slate-100 text-base"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section id="tab-prices" class="tab-section hidden space-y-6">
-        <div class="flex flex-wrap justify-between items-center gap-3">
-          <div>
-            <h2 class="text-xl font-extrabold text-slate-800">قائمة الأسعار المعتمدة</h2>
-            <p class="text-xs text-slate-500">تحكم في أسعار الاستلام من الشركة، أسعار المناديب، وأسعار الجملة المباشرة</p>
-          </div>
-          <div class="flex gap-2">
-            <button onclick="openAddProductModal()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl text-sm font-bold">+ إضافة صنف</button>
-            <button onclick="saveAllPrices()" class="bg-blue-700 hover:bg-blue-800 text-white px-5 py-2 rounded-xl text-sm font-bold shadow">حفظ جميع الأسعار</button>
-          </div>
-        </div>
-
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full text-sm text-right">
-              <thead class="bg-blue-950 text-white text-xs">
-                <tr>
-                  <th class="p-3.5">الصنف</th>
-                  <th class="p-3.5">سعر الاستلام من الشركة</th>
-                  <th class="p-3.5">سعر المناديب</th>
-                  <th class="p-3.5">سعر الجملة المباشرة</th>
-                  <th class="p-3.5">ربح المندوب</th>
-                  <th class="p-3.5">ربح الجملة</th>
-                  <th class="p-3.5">حد التنبيه</th>
-                </tr>
-              </thead>
-              <tbody id="prices-table-body" class="divide-y divide-slate-100"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section id="tab-inbound" class="tab-section hidden space-y-6">
-        <div class="flex flex-wrap justify-between items-center gap-3">
-          <div>
-            <h2 class="text-xl font-extrabold text-slate-800">استلام وارد الشركة (أذون العربيات)</h2>
-            <p class="text-xs text-slate-500">كل عربية تُسجل بإذن مستقل برقم تسلسلي على مستوى الشهر ويُضاف مبلغها للهدف تلقائياً</p>
-          </div>
-          <div class="bg-blue-950 text-white px-4 py-2 rounded-xl shadow-sm flex items-center gap-2">
-            <span class="text-xs text-blue-200">الإذن التالي:</span>
-            <span id="in-next-serial-badge" class="text-base font-black text-amber-400">إذن #1</span>
-            <span id="in-serial-month-badge" class="text-[11px] bg-white/15 px-2 py-0.5 rounded-md"></span>
-          </div>
-        </div>
-
-        <form onsubmit="submitInbound(event)" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/70 space-y-4">
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ استلام العربية</label>
-              <input type="date" id="in-date" required onchange="updateInboundSerialPreview(); syncInboundFilterWithDate();" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-600 outline-none">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">بيانات العربية / السائق</label>
-              <input type="text" id="in-vehicle" placeholder="مثال: عربية 1524 - السائق أحمد" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-600 outline-none">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">رقم فاتورة الشركة (اختياري)</label>
-              <input type="text" id="in-invoice-no" placeholder="مثال: EF-4501" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-600 outline-none">
-            </div>
-          </div>
-
-          <div class="overflow-x-auto border border-slate-200 rounded-xl">
-            <table class="w-full text-sm text-right">
-              <thead class="bg-slate-50 text-slate-700 text-xs">
-                <tr>
-                  <th class="p-3">الصنف</th>
-                  <th class="p-3">الكمية (كرتونة)</th>
-                  <th class="p-3">سعر الاستلام (ج)</th>
-                  <th class="p-3">الإجمالي (ج)</th>
-                </tr>
-              </thead>
-              <tbody id="inbound-items-table" class="divide-y divide-slate-100"></tbody>
-            </table>
-          </div>
-
-          <div class="flex flex-col md:flex-row justify-between items-center gap-4 pt-2">
-            <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
-              <input type="checkbox" id="in-update-prices" checked class="w-4 h-4 accent-blue-700">
-              تحديث "سعر الاستلام من الشركة" في قائمة الأسعار تلقائياً
-            </label>
-            <div class="flex flex-wrap items-center gap-4 w-full md:w-auto justify-between">
-              <div class="text-base font-extrabold text-slate-800">
-                مبلغ الإذن (يُضاف للهدف): <span id="inbound-total-preview" class="text-blue-700">0</span> ج
-                <span class="text-xs text-slate-500 font-semibold mr-2">(<span id="inbound-cartons-preview">0</span> كرتونة)</span>
-              </div>
-              <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white px-6 py-2.5 rounded-xl font-bold shadow">
-                تسجيل الإذن وإضافته للمخزن والهدف
-              </button>
-            </div>
-          </div>
-        </form>
-
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
-          <div class="p-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3 bg-slate-50/70">
-            <div>
-              <h3 class="font-extrabold text-slate-800 text-base">سجل أذون وارد الشركة</h3>
-              <p id="in-list-summary" class="text-xs text-slate-500 font-semibold mt-0.5"></p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <input type="month" id="in-filter-month" onchange="renderInboundList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
-              <select id="in-filter-scope" onchange="renderInboundList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
-                <option value="month">كل أذون الشهر</option>
-                <option value="day">اليوم المحدد فقط</option>
-              </select>
-              <select id="in-sort-order" onchange="renderInboundList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
-                <option value="asc">ترتيب تسلسلي (1، 2، 3...)</option>
-                <option value="desc">الأحدث أولاً</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-sm text-right">
-              <thead class="bg-blue-950 text-white text-xs">
-                <tr>
-                  <th class="p-3">رقم الإذن</th>
-                  <th class="p-3">التاريخ</th>
-                  <th class="p-3">العربية / الفاتورة</th>
-                  <th class="p-3">تفاصيل الأصناف المستلمة</th>
-                  <th class="p-3">إجمالي الكراتين</th>
-                  <th class="p-3">المبلغ المضاف للهدف</th>
-                  <th class="p-3 text-center">إجراءات</th>
-                </tr>
-              </thead>
-              <tbody id="inbound-list-body" class="divide-y divide-slate-100"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section id="tab-wholesale" class="tab-section hidden space-y-6">
-        <div class="flex flex-wrap justify-between items-center gap-3">
-          <div>
-            <h2 class="text-xl font-extrabold text-slate-800">صفحة بيع الجملة</h2>
-            <p class="text-xs text-slate-500">صفحة مستقلة لتسجيل فواتير ومبيعات الجملة بسعر الجملة المعتمد</p>
-          </div>
-          <div class="bg-emerald-800 text-white px-4 py-2 rounded-xl shadow-sm flex items-center gap-2">
-            <span class="text-xs text-emerald-200">الفاتورة التالية:</span>
-            <span id="ws-next-serial-badge" class="text-base font-black text-amber-300">فاتورة #1</span>
-            <span id="ws-serial-month-badge" class="text-[11px] bg-white/15 px-2 py-0.5 rounded-md"></span>
-          </div>
-        </div>
-
-        <form onsubmit="submitWholesale(event)" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/70 space-y-4">
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ البيع</label>
-              <input type="date" id="ws-date" required onchange="updateWholesaleSerialPreview(); syncWholesaleFilterWithDate();" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-600 outline-none">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">اسم العميل / تاجر الجملة</label>
-              <input type="text" id="ws-customer" required placeholder="مثال: الحاج سيد - جملة" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-600 outline-none">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات (اختياري)</label>
-              <input type="text" id="ws-notes" placeholder="نقدي / آجل / ملاحظات" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-600 outline-none">
-            </div>
-          </div>
-
-          <div class="overflow-x-auto border border-slate-200 rounded-xl">
-            <table class="w-full text-sm text-right">
-              <thead class="bg-slate-50 text-slate-700 text-xs">
-                <tr>
-                  <th class="p-3">الصنف</th>
-                  <th class="p-3">الكمية (كرتونة)</th>
-                  <th class="p-3">سعر الجملة (ج)</th>
-                  <th class="p-3">الإجمالي (ج)</th>
-                </tr>
-              </thead>
-              <tbody id="wholesale-items-table" class="divide-y divide-slate-100"></tbody>
-            </table>
-          </div>
-
-          <div class="flex flex-col md:flex-row justify-between items-center gap-4 pt-2">
-            <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
-              <input type="checkbox" id="ws-deduct-stock" checked class="w-4 h-4 accent-emerald-600">
-              خصم الكميات المباعة من رصيد المخزن
-            </label>
-            <div class="flex flex-wrap items-center gap-4 w-full md:w-auto justify-between">
-              <div class="text-base font-extrabold text-slate-800">
-                إجمالي الفاتورة: <span id="wholesale-total-preview" class="text-emerald-700">0</span> ج
-                <span class="text-xs text-slate-500 font-semibold mr-2">(<span id="wholesale-cartons-preview">0</span> كرتونة)</span>
-              </div>
-              <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2.5 rounded-xl font-bold shadow">
-                اعتماد وتسجيل فاتورة الجملة
-              </button>
-            </div>
-          </div>
-        </form>
-
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
-          <div class="p-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3 bg-slate-50/70">
-            <div>
-              <h3 class="font-extrabold text-slate-800 text-base">سجل فواتير بيع الجملة</h3>
-              <p id="ws-list-summary" class="text-xs text-slate-500 font-semibold mt-0.5"></p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <input type="month" id="ws-filter-month" onchange="renderWholesaleList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
-              <select id="ws-filter-scope" onchange="renderWholesaleList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
-                <option value="month">كل فواتير الشهر</option>
-                <option value="day">اليوم المحدد فقط</option>
-              </select>
-              <select id="ws-sort-order" onchange="renderWholesaleList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
-                <option value="asc">ترتيب تسلسلي (1، 2، 3...)</option>
-                <option value="desc">الأحدث أولاً</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-sm text-right">
-              <thead class="bg-emerald-900 text-white text-xs">
-                <tr>
-                  <th class="p-3">رقم الفاتورة</th>
-                  <th class="p-3">التاريخ</th>
-                  <th class="p-3">العميل / الملاحظات</th>
-                  <th class="p-3">الأصناف المباعة</th>
-                  <th class="p-3">إجمالي الكراتين</th>
-                  <th class="p-3">المبلغ</th>
-                  <th class="p-3 text-center">إجراءات</th>
-                </tr>
-              </thead>
-              <tbody id="wholesale-list-body" class="divide-y divide-slate-100"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section id="tab-target" class="tab-section hidde
-function selectRep(id) { if (!isAdmin()) return; activeRepId = id; repInvoicePreselectedCustomerId = null; renderRepsPage(); }
-function switchRepSubTab(t) { activeRepSubTab = t; renderRepsPage(); }
-function changeRepReportDate(v) { repReportDate = v || todayStr; renderRepsPage(); }
-
-function renderRepsPage() {
-  const sel = document.getElementById('reps-selector'); if (!sel) return;
-  if (!isAdmin() && currentSession) activeRepId = currentSession.repId;
-  else if (!state.reps.find(r => r.id === activeRepId) && state.reps.length) activeRepId = state.reps[0].id;
-
-  if (isAdmin()) {
-    sel.innerHTML = state.reps.map(r => {
-      const act = r.id === activeRepId, tc = Object.values(r.custody || {}).reduce((s, q) => s + (Number(q) || 0), 0);
-      return `<button onclick="selectRep(${r.id})" class="px-4 py-2.5 rounded-xl text-sm font-extrabold border transition flex items-center gap-2 ${act ? 'ef-gradient text-white border-blue-900 shadow-md' : 'bg-white text-slate-700 border-slate-200'}"><span>${r.name}</span><span class="text-[11px] px-2 py-0.5 rounded-full ${act ? 'bg-amber-400 text-slate-900' : 'bg-slate-100 text-slate-600'}">${fmt(tc)} ك</span></button>`;
-    }).join('');
-  }
-  ['daily', 'invoices', 'customers'].forEach(st => {
-    const b = document.getElementById('rep-sub-' + st); if (!b) return;
-    b.className = activeRepSubTab === st ? 'py-2.5 px-3 rounded-xl text-xs md:text-sm font-extrabold bg-blue-900 text-white shadow-sm transition' : 'py-2.5 px-3 rounded-xl text-xs md:text-sm font-bold text-slate-600 hover:bg-slate-100 transition';
-  });
-  const rep = state.reps.find(r => r.id === activeRepId), ws = document.getElementById('rep-workspace');
-  if (!rep || !ws) return;
-  if (activeRepSubTab === 'daily') renderRepDailyTab(rep, ws);
-  else if (activeRepSubTab === 'invoices') renderRepInvoicesTab(rep, ws);
-  else renderRepCustomersTab(rep, ws);
-}
-
-function computeRepDailyReport(rep, dt) {
-  const byP = {};
-  state.products.forEach(p => byP[p.id] = { id: p.id, name: p.name, price: p.repPrice || 0, loaded: 0, sold: 0, soldValue: 0, returned: 0, currentCustody: Number(rep.custody[p.id]) || 0 });
-  const dayInvs = [], dayCols = []; let invTot = 0, invPaid = 0, invCred = 0, colTot = 0;
-  state.transactions.forEach(tx => {
-    if (tx.repId !== rep.id || (tx.dateStr || tx.invoiceDate || '') !== dt) return;
-    if (tx.type === 'تحميل مندوب') (tx.items || []).forEach(it => { const r = byP[it.productId] || Object.values(byP).find(x => x.name === it.productName); if (r) r.loaded += Number(it.qty) || 0; });
-    else if (tx.type === 'فاتورة عميل مندوب') {
-      dayInvs.push(tx); invTot += Number(tx.totalAmount) || 0; invPaid += Number(tx.paidAmount) || 0; invCred += Number(tx.creditAmount) || 0;
-      (tx.items || []).forEach(it => { const r = byP[it.productId] || Object.values(byP).find(x => x.name === it.productName); if (r) { r.sold += Number(it.qty) || 0; r.soldValue += (Number(it.qty) || 0) * (Number(it.price) || 0); } });
-    } else if (tx.type === 'تحصيل آجل عميل') { dayCols.push(tx); colTot += Number(tx.amount) || 0; }
-    else if (tx.type === 'مرتجع راجع مندوب') (tx.items || []).forEach(it => { const r = byP[it.productId] || Object.values(byP).find(x => x.name === it.productName); if (r) r.returned += Number(it.qty ?? it.healthyQty) || 0; });
-  });
-  return { byProduct: Object.values(byP), dayInvoices: dayInvs, dayCollections: dayCols, invoicesTotal: invTot, invoicesPaid: invPaid, invoicesCredit: invCred, collectionsTotal: colTot, totalWasselToday: invPaid + colTot, totalCustsDebt: (rep.customers || []).reduce((s, c) => s + (Number(c.balanceDue) || 0), 0) };
-}
-
-function renderRepDailyTab(rep, container) {
-  const rpt = computeRepDailyReport(rep, repReportDate), ce = Object.entries(rep.custody || {}).filter(([, q]) => q > 0);
-  const chips = ce.length ? ce.map(([pid, q]) => { const p = state.products.find(x => x.id == pid); return `<span class="bg-blue-50 text-blue-900 border border-blue-200 px-3 py-1 rounded-xl text-xs font-extrabold">${p ? p.name : 'صنف'}: ${fmt(q)} ك</span>`; }).join(' ') : '<span class="text-xs text-slate-400 font-semibold">العربية فارغة حالياً</span>';
-  const pRows = rpt.byProduct.map(r => `<tr class="hover:bg-slate-50"><td class="p-3 font-extrabold">${r.name}</td><td class="p-3 font-bold text-blue-800">${fmt(r.loaded)}</td><td class="p-3 font-bold text-slate-600">${fmt(r.returned)}</td><td class="p-3 font-bold text-amber-600">${fmt(r.currentCustody)}</td><td class="p-3 font-black text-emerald-700 bg-emerald-50/50">${fmt(r.sold)}</td><td class="p-3 font-extrabold">${fmt(r.soldValue)} ج</td></tr>`).join('');
-  const tL = rpt.byProduct.reduce((s, x) => s + x.loaded, 0), tR = rpt.byProduct.reduce((s, x) => s + x.returned, 0), tS = rpt.byProduct.reduce((s, x) => s + x.sold, 0), tC = rpt.byProduct.reduce((s, x) => s + x.currentCustody, 0);
-  const iRows = rpt.dayInvoices.map(inv => `<tr class="hover:bg-slate-50"><td class="p-3 font-black text-blue-900">#${inv.invoiceSerial}</td><td class="p-3 font-bold">${inv.customerName}</td><td class="p-3 text-xs text-slate-600">${(inv.items || []).map(i => `${i.productName}(${i.qty})`).join('، ')}</td><td class="p-3 font-extrabold">${fmt(inv.totalAmount)} ج</td><td class="p-3 font-bold text-emerald-700">${fmt(inv.paidAmount)} ج</td><td class="p-3 font-bold text-rose-600">${fmt(inv.creditAmount)} ج</td><td class="p-3 text-center"><button onclick="openRepInvoicePrintModal(${rep.id}, ${inv.id})" class="bg-slate-100 px-2.5 py-1 rounded-lg text-xs font-bold">تفريد وطباعة</button></td></tr>`).join('');
-  const admBtns = isAdmin() ? `<div class="flex flex-wrap gap-2"><button onclick="openLoadRepModal(${rep.id})" class="bg-blue-700 text-white px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold shadow">+ تحميل عربية</button><button onclick="openReturnRepModal(${rep.id})" class="bg-amber-500 text-slate-950 px-4 py-2.5 rounded-xl text-xs md:text-sm font-extrabold shadow">راجع آخر النهار</button></div>` : '<span class="text-xs font-bold text-slate-400 bg-slate-100 px-3 py-1.5 rounded-xl">التحميل والراجع من المدير</span>';
-
-  container.innerHTML = `
-    <div class="bg-white p-5 rounded-2xl shadow-sm border space-y-4"><div class="flex flex-wrap justify-between items-center gap-3"><div><h3 class="font-black text-lg">${rep.name}</h3><p class="text-xs text-slate-500">العهدة الحالية على العربية</p></div>${admBtns}</div><div class="flex flex-wrap gap-2 pt-2 border-t">${chips}</div></div>
-    <div class="flex flex-wrap justify-between items-center gap-3 bg-white p-4 rounded-2xl shadow-sm border"><div class="flex items-center gap-3"><h3 class="font-extrabold">تقرير اليومية</h3><input type="date" value="${repReportDate}" onchange="changeRepReportDate(this.value)" class="border rounded-xl px-3 py-1.5 text-xs font-bold"></div><button onclick="printRepDailyReport(${rep.id})" class="bg-blue-950 text-white px-4 py-2 rounded-xl text-xs font-bold">طباعة تقرير اليومية</button></div>
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500 font-bold">إجمالي فواتير اليوم</p><p class="text-xl font-black text-blue-900 mt-1">${fmt(rpt.invoicesTotal)} ج</p></div>
-      <div class="bg-emerald-50 p-4 rounded-2xl shadow-sm border border-emerald-200"><p class="text-xs text-emerald-800 font-bold">إجمالي الواصل اليوم</p><p class="text-xl font-black text-emerald-700 mt-1">${fmt(rpt.totalWasselToday)} ج</p><p class="text-[10px] text-emerald-700">فواتير: ${fmt(rpt.invoicesPaid)} + تحصيل: ${fmt(rpt.collectionsTotal)}</p></div>
-      <div class="bg-rose-50 p-4 rounded-2xl shadow-sm border border-rose-200"><p class="text-xs text-rose-800 font-bold">الآجل اليوم</p><p class="text-xl font-black text-rose-700 mt-1">${fmt(rpt.invoicesCredit)} ج</p></div>
-      <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500 font-bold">إجمالي مديونية العملاء</p><p class="text-xl font-black mt-1">${fmt(rpt.totalCustsDebt)} ج</p></div>
     </div>
-    <div class="bg-white rounded-2xl shadow-sm border overflow-hidden"><div class="p-4 border-b"><h4 class="font-extrabold">إجمالي كل صنف (${repReportDate})</h4></div><div class="overflow-x-auto"><table class="w-full text-sm text-right"><thead class="bg-blue-950 text-white text-xs"><tr><th class="p-3">الصنف</th><th class="p-3">التحميل</th><th class="p-3">الراجع</th><th class="p-3">متبقي</th><th class="p-3">المباع</th><th class="p-3">القيمة</th></tr></thead><tbody class="divide-y">${pRows}</tbody><tfoot class="bg-slate-100 font-black text-xs"><tr><td class="p-3">الإجمالي</td><td class="p-3">${fmt(tL)}</td><td class="p-3">${fmt(tR)}</td><td class="p-3">${fmt(tC)}</td><td class="p-3 text-emerald-700">${fmt(tS)}</td><td class="p-3">${fmt(rpt.invoicesTotal)} ج</td></tr></tfoot></table></div></div>
-    <div class="bg-white rounded-2xl shadow-sm border overflow-hidden"><div class="p-4 border-b flex justify-between items-center"><h4 class="font-extrabold">فواتير اليوم (${rpt.dayInvoices.length})</h4><button onclick="switchRepSubTab('invoices')" class="text-xs font-bold text-blue-700 underline">+ عمل فاتورة</button></div><div class="overflow-x-auto"><table class="w-full text-sm text-right"><thead class="bg-slate-50 text-xs"><tr><th class="p-3">رقم</th><th class="p-3">العميل</th><th class="p-3">الأصناف</th><th class="p-3">الإجمالي</th><th class="p-3">واصل</th><th class="p-3">آجل</th><th class="p-3 text-center">طباعة</th></tr></thead><tbody class="divide-y">${iRows || '<tr><td colspan="7" class="p-5 text-center text-slate-400 text-xs">لا توجد فواتير اليوم.</td></tr>'}</tbody></table></div></div>`;
-}
-
-function openLoadRepModal(repId) {
-  if (!isAdmin()) return; const rep = state.reps.find(r => r.id === repId);
-  const rows = state.products.map(p => `<div class="flex justify-between items-center py-2 border-b"><div><p class="font-bold text-sm">${p.name}</p><p class="text-xs text-slate-500">بالمخزن: ${fmt(p.stock)} | بالعربية: ${fmt(rep.custody[p.id] || 0)}</p></div><input type="number" min="0" max="${p.stock}" value="0" data-id="${p.id}" class="load-qty w-24 border rounded-lg px-2 py-1 text-center font-bold"></div>`).join('');
-  showModal(`تحميل عربية: ${rep.name}`, `<form onsubmit="submitLoadRep(event, ${repId})" class="space-y-4"><div><label class="text-xs font-bold">التاريخ</label><input type="date" id="load-date" value="${repReportDate}" required class="w-full border rounded-xl px-3 py-2 text-sm"></div><div class="max-h-64 overflow-y-auto">${rows}</div><button type="submit" class="w-full bg-blue-700 text-white py-2.5 rounded-xl font-bold">تأكيد التحميل</button></form>`);
-}
-function submitLoadRep(e, repId) {
-  e.preventDefault(); if (!isAdmin()) return;
-  const dt = document.getElementById('load-date').value || todayStr, items = [];
-  for (const inp of document.querySelectorAll('.load-qty')) {
-    const q = Number(inp.value) || 0; if (q <= 0) continue;
-    const p = state.products.find(x => x.id == inp.dataset.id); if (q > p.stock) return alert(`الكمية من (${p.name}) أكبر من المخزن!`);
-    items.push({ productId: p.id, productName: p.name, qty: q });
-  }
-  if (!items.length) return alert('أدخل كمية واحدة على الأقل.');
-  const rn = state.reps.find(r => r.id === repId)?.name || ''; repReportDate = dt;
-  commitChange(st => { const r = st.reps.find(x => x.id === repId); if (!r) return; items.forEach(it => { const p = st.products.find(x => x.id === it.productId); if (p) p.stock -= it.qty; r.custody[it.productId] = (r.custody[it.productId] || 0) + it.qty; }); st.transactions.unshift({ id: Date.now(), date: new Date().toLocaleString('ar-EG'), dateStr: dt, repId, repName: rn, type: 'تحميل مندوب', details: `${rn} | ${dt}`, items }); });
-  closeModal();
-}
-
-function openReturnRepModal(repId) {
-  if (!isAdmin()) return; const rep = state.reps.find(r => r.id === repId), ce = Object.entries(rep.custody || {}).filter(([, q]) => q > 0);
-  if (!ce.length) return alert('العربية فارغة حالياً.');
-  const rows = ce.map(([pid, q]) => { const p = state.products.find(x => x.id == pid); return `<div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl border rep-ret-row" data-id="${pid}" data-custody="${q}"><div><p class="font-bold text-sm">${p ? p.name : 'صنف'}</p><p class="text-xs text-blue-800 font-bold">بالعربية: ${fmt(q)}</p></div><input type="number" min="0" max="${q}" value="0" class="rr-qty w-24 border rounded-lg px-2 py-1.5 bg-white text-center font-bold"></div>`; }).join('');
-  showModal(`راجع آخر النهار: ${rep.name}`, `<form onsubmit="submitReturnRep(event, ${repId})" class="space-y-4"><div class="flex justify-between items-end gap-2"><div class="flex-1"><label class="text-xs font-bold">التاريخ</label><input type="date" id="ret-date" value="${repReportDate}" required class="w-full border rounded-xl px-3 py-2 text-sm"></div><button type="button" onclick="fillAllReturn()" class="bg-blue-100 text-blue-900 px-3 py-2 rounded-xl text-xs font-extrabold">إرجاع كل المتبقي</button></div><div class="space-y-2 max-h-64 overflow-y-auto">${rows}</div><button type="submit" class="w-full bg-amber-500 text-slate-950 py-2.5 rounded-xl font-black">اعتماد الراجع للمخزن</button></form>`);
-}
-function fillAllReturn() { document.querySelectorAll('.rep-ret-row').forEach(r => r.querySelector('.rr-qty').value = r.dataset.custody); }
-function submitReturnRep(e, repId) {
-  e.preventDefault(); if (!isAdmin()) return;
-  const dt = document.getElementById('ret-date').value || todayStr, items = [];
-  for (const r of document.querySelectorAll('.rep-ret-row')) {
-    const c = Number(r.dataset.custody), q = Number(r.querySelector('.rr-qty').value) || 0;
-    if (q > c) return alert('الراجع أكبر من المتبقي!');
-    if (q > 0) { const pid = Number(r.dataset.id), p = state.products.find(x => x.id === pid); items.push({ productId: pid, productName: p ? p.name : 'صنف', qty: q }); }
-  }
-  if (!items.length) return alert('أدخل كمية راجع.');
-  const rn = state.reps.find(r => r.id === repId)?.name || ''; repReportDate = dt;
-  commitChange(st => { const r = st.reps.find(x => x.id === repId); if (!r) return; items.forEach(it => { r.custody[it.productId] = Math.max(0, (r.custody[it.productId] || 0) - it.qty); const p = st.products.find(x => x.id === it.productId); if (p) p.stock += it.qty; }); st.transactions.unshift({ id: Date.now(), date: new Date().toLocaleString('ar-EG'), dateStr: dt, repId, repName: rn, type: 'مرتجع راجع مندوب', details: `راجع ${rn} | ${dt}`, items }); });
-  closeModal();
-}
-
-function renderRepInvoicesTab(rep, container) {
-  const opts = (rep.customers || []).map(c => `<option value="${c.id}" ${repInvoicePreselectedCustomerId == c.id ? 'selected' : ''}>${c.name} (عليه: ${fmt(c.balanceDue)} ج)</option>`).join('');
-  const rows = state.products.map(p => {
-    const onT = Number(rep.custody[p.id]) || 0;
-    return `<tr><td class="p-2.5"><div class="font-bold">${p.name}</div><div class="text-[11px] ${onT > 0 ? 'text-blue-700 font-bold' : 'text-slate-400'}">بالعربية: ${fmt(onT)}</div></td><td class="p-2"><input type="number" min="0" max="${onT}" value="0" data-id="${p.id}" oninput="calcRepInvoicePreview()" class="ri-qty w-20 border rounded-lg px-2 py-1 text-center font-bold"></td><td class="p-2"><input type="number" min="0" step="0.5" value="${p.repPrice || 0}" ${isAdmin() ? '' : 'readonly'} data-id="${p.id}" oninput="calcRepInvoicePreview()" class="ri-price w-20 border border-blue-300 rounded-lg px-2 py-1 text-center font-bold ${isAdmin() ? '' : 'bg-slate-100'}"></td><td class="p-2.5 font-extrabold ri-line-total" data-id="${p.id}">0 ج</td></tr>`;
-  }).join('');
-  const invs = state.transactions.filter(t => t.type === 'فاتورة عميل مندوب' && t.repId === rep.id).sort((a, b) => b.id - a.id);
-  const invHtml = invs.map(inv => `<tr class="hover:bg-slate-50"><td class="p-3 font-black text-blue-900">#${inv.invoiceSerial}</td><td class="p-3 text-xs font-bold">${inv.dateStr}</td><td class="p-3 font-bold">${inv.customerName}</td><td class="p-3"><div class="flex flex-wrap gap-1 max-w-xs">${(inv.items || []).map(i => `<span class="bg-slate-100 border px-2 py-0.5 rounded text-[11px] font-bold">${i.productName}: ${i.qty}</span>`).join(' ')}</div></td><td class="p-3 font-black">${fmt(inv.totalAmount)} ج</td><td class="p-3 font-bold text-emerald-700">${fmt(inv.paidAmount)} ج</td><td class="p-3 font-bold text-rose-600">${fmt(inv.creditAmount)} ج</td><td class="p-3 text-center whitespace-nowrap"><button onclick="openRepInvoicePrintModal(${rep.id}, ${inv.id})" class="bg-blue-50 text-blue-800 px-2.5 py-1 rounded-lg text-xs font-bold">تفريد / طباعة</button> ${isAdmin() ? `<button onclick="deleteRepInvoice(${rep.id}, ${inv.id})" class="bg-rose-50 text-rose-700 px-2.5 py-1 rounded-lg text-xs font-bold">حذف</button>` : ''}</td></tr>`).join('');
-
-  container.innerHTML = `
-    <form onsubmit="submitRepCustomerInvoice(event, ${rep.id})" class="bg-white p-5 rounded-2xl shadow-sm border space-y-4">
-      <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3"><h3 class="font-extrabold">فاتورة عميل جديدة (${rep.name})</h3><button type="button" onclick="openAddRepCustomerModal(${rep.id})" class="bg-slate-900 text-white px-3 py-1.5 rounded-xl text-xs font-bold">+ عميل جديد</button></div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4"><div><label class="text-xs font-bold">العميل</label><select id="ri-customer" required class="w-full border rounded-xl px-3 py-2 text-sm font-bold bg-white"><option value="">-- اختر العميل --</option>${opts}</select></div><div><label class="text-xs font-bold">التاريخ</label><input type="date" id="ri-date" value="${repReportDate}" required class="w-full border rounded-xl px-3 py-2 text-sm"></div></div>
-      <div class="overflow-x-auto border rounded-xl"><table class="w-full text-sm text-right"><thead class="bg-slate-50 text-xs"><tr><th class="p-2.5">الصنف</th><th class="p-2.5">الكمية</th><th class="p-2.5">السعر</th><th class="p-2.5">الإجمالي</th></tr></thead><tbody class="divide-y">${rows}</tbody></table></div>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border items-center"><div><span class="text-xs text-slate-500 font-bold block">إجمالي الفاتورة</span><span id="ri-total-preview" class="text-2xl font-black text-blue-900">0 ج</span></div><div><label class="text-xs font-bold text-emerald-800 block">الواصل (نقدي)</label><input type="number" id="ri-paid" min="0" value="0" oninput="calcRepInvoiceCredit()" class="w-full border border-emerald-400 rounded-xl px-3 py-2 font-black text-lg text-emerald-800 bg-white"></div><div><span class="text-xs text-rose-700 font-bold block">الآجل</span><span id="ri-credit-preview" class="text-2xl font-black text-rose-600">0 ج</span></div></div>
-      <button type="submit" class="w-full bg-blue-700 text-white py-3 rounded-xl font-extrabold shadow">اعتماد الفاتورة</button>
+    <form onsubmit="submitInbound(event)" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/70 space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div><label class="block text-xs font-bold text-slate-700 mb-1">تاريخ استلام العربية</label><input type="date" id="in-date" required onchange="updateInboundSerialPreview(); syncInboundFilterWithDate();" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"></div>
+        <div><label class="block text-xs font-bold text-slate-700 mb-1">بيانات العربية / السائق</label><input type="text" id="in-vehicle" placeholder="مثال: عربية 1524 - أحمد" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"></div>
+        <div><label class="block text-xs font-bold text-slate-700 mb-1">رقم فاتورة الشركة (اختياري)</label><input type="text" id="in-invoice-no" placeholder="EF-4501" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"></div>
+      </div>
+      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-sm text-right"><thead class="bg-slate-50 text-slate-700 text-xs"><tr><th class="p-3">الصنف</th><th class="p-3">الكمية (كرتونة)</th><th class="p-3">سعر الاستلام</th><th class="p-3">الإجمالي</th></tr></thead><tbody id="inbound-items-table" class="divide-y divide-slate-100"></tbody></table>
+      </div>
+      <div class="flex flex-col md:flex-row justify-between items-center gap-4 pt-2">
+        <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer"><input type="checkbox" id="in-update-prices" checked class="w-4 h-4 accent-blue-700">تحديث سعر الشركة تلقائياً</label>
+        <div class="flex flex-wrap items-center gap-4 w-full md:w-auto justify-between">
+          <div class="text-base font-extrabold text-slate-800">المبلغ (للهدف): <span id="inbound-total-preview" class="text-blue-700">0</span> ج <span class="text-xs text-slate-500 mr-2">(<span id="inbound-cartons-preview">0</span> كرتونة)</span></div>
+          <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white px-6 py-2.5 rounded-xl font-bold shadow">تسجيل الإذن وإضافته للمخزن</button>
+        </div>
+      </div>
     </form>
-    <div class="bg-white rounded-2xl shadow-sm border overflow-hidden"><div class="p-4 border-b"><h3 class="font-extrabold">سجل فواتير (${rep.name})</h3></div><div class="overflow-x-auto"><table class="w-full text-sm text-right"><thead class="bg-blue-950 text-white text-xs"><tr><th class="p-3">رقم</th><th class="p-3">التاريخ</th><th class="p-3">العميل</th><th class="p-3">تفريد الفاتورة</th><th class="p-3">الإجمالي</th><th class="p-3">واصل</th><th class="p-3">آجل</th><th class="p-3 text-center">إجراءات</th></tr></thead><tbody class="divide-y">${invHtml || '<tr><td colspan="8" class="p-6 text-center text-slate-400">لا توجد فواتير.</td></tr>'}</tbody></table></div></div>`;
-}
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
+      <div class="p-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3 bg-slate-50/70">
+        <div><h3 class="font-extrabold text-slate-800 text-base">سجل أذون وارد الشركة</h3><p id="in-list-summary" class="text-xs text-slate-500 font-semibold mt-0.5"></p></div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="month" id="in-filter-month" onchange="renderInboundList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
+          <select id="in-filter-scope" onchange="renderInboundList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white"><option value="month">كل أذون الشهر</option><option value="day">اليوم المحدد فقط</option></select>
+          <select id="in-sort-order" onchange="renderInboundList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white"><option value="asc">ترتيب تسلسلي (1، 2، 3)</option><option value="desc">الأحدث أولاً</option></select>
+        </div>
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-sm text-right"><thead class="bg-blue-950 text-white text-xs"><tr><th class="p-3">رقم الإذن</th><th class="p-3">التاريخ</th><th class="p-3">العربية / الفاتورة</th><th class="p-3">الأصناف</th><th class="p-3">الكراتين</th><th class="p-3">المبلغ</th><th class="p-3 text-center">إجراءات</th></tr></thead><tbody id="inbound-list-body" class="divide-y divide-slate-100"></tbody></table></div>
+    </div>
+  </section>
 
-let currentRiTotal = 0;
-function calcRepInvoicePreview() {
-  let t = 0;
-  document.querySelectorAll('.ri-qty').forEach(inp => { const id = inp.dataset.id, q = Number(inp.value) || 0, pr = Number(document.querySelector(`.ri-price[data-id="${id}"]`).value) || 0; t += q * pr; document.querySelector(`.ri-line-total[data-id="${id}"]`).textContent = `${fmt(q * pr)} ج`; });
-  currentRiTotal = t; document.getElementById('ri-total-preview').textContent = `${fmt(t)} ج
+  <section id="tab-wholesale" class="tab-section hidden space-y-6">
+    <div class="flex flex-wrap justify-between items-center gap-3">
+      <div><h2 class="text-xl font-extrabold text-slate-800">صفحة بيع الجملة</h2><p class="text-xs text-slate-500">صفحة مستقلة لفواتير الجملة بسعر الجملة المعتمد</p></div>
+      <div class="bg-emerald-800 text-white px-4 py-2 rounded-xl shadow-sm flex items-center gap-2">
+        <span class="text-xs text-emerald-200">الفاتورة التالية:</span><span id="ws-next-serial-badge" class="text-base font-black text-amber-300">فاتورة #1</span><span id="ws-serial-month-badge" class="text-[11px] bg-white/15 px-2 py-0.5 rounded-md"></span>
+      </div>
+    </div>
+    <form onsubmit="submitWholesale(event)" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/70 space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div><label class="block text-xs font-bold text-slate-700 mb-1">تاريخ البيع</label><input type="date" id="ws-date" required onchange="updateWholesaleSerialPreview(); syncWholesaleFilterWithDate();" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"></div>
+        <div><label class="block text-xs font-bold text-slate-700 mb-1">اسم العميل / تاجر الجملة</label><input type="text" id="ws-customer" required placeholder="الحاج سيد - جملة" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"></div>
+        <div><label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات</label><input type="text" id="ws-notes" placeholder="نقدي / آجل" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"></div>
+      </div>
+      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-sm text-right"><thead class="bg-slate-50 text-slate-700 text-xs"><tr><th class="p-3">الصنف</th><th class="p-3">الكمية (كرتونة)</th><th class="p-3">سعر الجملة</th><th class="p-3">الإجمالي</th></tr></thead><tbody id="wholesale-items-table" class="divide-y divide-slate-100"></tbody></table>
+      </div>
+      <div class="flex flex-col md:flex-row justify-between items-center gap-4 pt-2">
+        <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer"><input type="checkbox" id="ws-deduct-stock" checked class="w-4 h-4 accent-emerald-600">خصم الكميات من رصيد المخزن</label>
+        <div class="flex flex-wrap items-center gap-4 w-full md:w-auto justify-between">
+          <div class="text-base font-extrabold text-slate-800">الإجمالي: <span id="wholesale-total-preview" class="text-emerald-700">0</span> ج <span class="text-xs text-slate-500 mr-2">(<span id="wholesale-cartons-preview">0</span> كرتونة)</span></div>
+          <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2.5 rounded-xl font-bold shadow">اعتماد فاتورة الجملة</button>
+        </div>
+      </div>
+    </form>
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
+      <div class="p-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3 bg-slate-50/70">
+        <div><h3 class="font-extrabold text-slate-800 text-base">سجل فواتير بيع الجملة</h3><p id="ws-list-summary" class="text-xs text-slate-500 font-semibold mt-0.5"></p></div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="month" id="ws-filter-month" onchange="renderWholesaleList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
+          <select id="ws-filter-scope" onchange="renderWholesaleList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white"><option value="month">كل فواتير الشهر</option><option value="day">اليوم المحدد فقط</option></select>
+          <select id="ws-sort-order" onchange="renderWholesaleList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white"><option value="asc">ترتيب تسلسلي (1، 2، 3)</option><option value="desc">الأحدث أولاً</option></select>
+        </div>
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-sm text-right"><thead class="bg-emerald-900 text-white text-xs"><tr><th class="p-3">رقم</th><th class="p-3">التاريخ</th><th class="p-3">العميل</th><th class="p-3">الأصناف</th><th class="p-3">الكراتين</th><th class="p-3">المبلغ</th><th class="p-3 text-center">إجراءات</th></tr></thead><tbody id="wholesale-list-body" class="divide-y divide-slate-100"></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="tab-target" class="tab-section hidden space-y-6">
+    <div class="flex flex-wrap justify-between items-center gap-3">
+      <div><h2 class="text-xl font-extrabold text-slate-800">متابعة الهدف الشهري (بالمبلغ)</h2><p class="text-xs text-slate-500">يتم جمع مبالغ أذون الوارد تلقائياً لمعرفة نسبتك</p></div>
+      <button onclick="openTargetSettingsModal()" class="bg-blue-700 hover:bg-blue-800 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow">تحديد / تعديل مبلغ الهدف</button>
+    </div>
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/70 space-y-5">
+      <div class="flex flex-wrap justify-between items-center gap-3">
+        <div><span class="text-xs font-bold text-slate-500">حالة الهدف لشهر <b id="tgt-month-label" class="text-blue-800"></b></span><h3 class="text-lg font-extrabold text-slate-800 mt-0.5">نسبة التحقيق الحالية</h3></div>
+        <span id="tgt-money-badge" class="inline-block text-2xl md:text-3xl font-black px-4 py-1.5 rounded-2xl bg-blue-50 text-blue-800 border border-blue-200">0%</span>
+      </div>
+      <div class="w-full bg-slate-100 rounded-full h-5 overflow-hidden"><div id="tgt-money-bar" class="bg-gradient-to-l from-emerald-500 to-blue-700 h-5 rounded-full transition-all duration-500" style="width: 0%"></div></div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-100"><p class="text-xs text-slate-500 font-bold">الهدف المطلوب</p><p id="tgt-money-goal" class="text-xl font-black text-slate-800 mt-1">0 ج</p></div>
+        <div class="bg-emerald-50 p-4 rounded-xl border border-emerald-100"><p class="text-xs text-emerald-700 font-bold">المحقق حتى الآن</p><p id="tgt-money-done" class="text-xl font-black text-emerald-700 mt-1">0 ج</p></div>
+        <div class="bg-amber-50 p-4 rounded-xl border border-amber-100"><p class="text-xs text-amber-800 font-bold">المتبقي للهدف</p><p id="tgt-money-rem" class="text-xl font-black text-amber-700 mt-1">0 ج</p></div>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-gradient-to-br from-blue-900 to-blue-800 text-white p-4 rounded-2xl shadow-sm"><p class="text-xs text-blue-200 font-bold">المعدل اليومي المطلوب</p><p id="tgt-daily-rate" class="text-xl font-black mt-1">0 ج / يوم</p><p id="tgt-days-left" class="text-[11px] text-blue-200 mt-1"></p></div>
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/70"><p class="text-xs text-slate-500 font-bold">الكراتين المسحوبة هذا الشهر</p><p id="tgt-cartons-done" class="text-xl font-black text-blue-900 mt-1">0 كرتونة</p></div>
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/70"><p class="text-xs text-slate-500 font-bold">الحافز المتوقع</p><p id="tgt-incentive-text" class="text-xl font-black text-emerald-600 mt-1">غير محدد</p></div>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
+      <div class="p-4 border-b border-slate-100"><h3 class="font-extrabold text-slate-800">تفصيل المسحوبات خلال الشهر</h3></div>
+      <div class="overflow-x-auto"><table class="w-full text-sm text-right"><thead class="bg-slate-50 text-slate-600 text-xs"><tr><th class="p-3">الصنف</th><th class="p-3">الكمية (كرتونة)</th><th class="p-3">المبلغ</th><th class="p-3">النسبة</th></tr></thead><tbody id="tgt-breakdown-table" class="divide-y divide-slate-100"></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="tab-reps" class="tab-section hidden space-y-5">
+    <div id="admin-reps-bar" class="flex flex-wrap justify-between items-center gap-3">
+      <div id="reps-selector" class="flex flex-wrap gap-2"></div>
+      <button onclick="openAddRepModal()" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-bold shadow">+ إضافة مندوب</button>
+    </div>
+    <div class="bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200/70 grid grid-cols-3 gap-1.5 max-w-2xl">
+      <button onclick="switchRepSubTab('daily')" id="rep-sub-daily" class="py-2.5 px-3 rounded-xl text-xs md:text-sm font-extrabold transition">التحميل واليومية</button>
+      <button onclick="switchRepSubTab('invoices')" id="rep-sub-invoices" class="py-2.5 px-3 rounded-xl text-xs md:text-sm font-extrabold transition">فواتير العملاء</button>
+      <button onclick="switchRepSubTab('customers')" id="rep-sub-customers" class="py-2.5 px-3 rounded-xl text-xs md:text-sm font-extrabold transition">العملاء (آجل/واصل)</button>
+    </div>
+    <div id="rep-workspace" class="space-y-6"></div>
+  </section>
+
+  <section id="tab-history" class="tab-section hidden space-y-6">
+    <div class="bg-white p-5 rounded-2xl shadow-sm border border-blue-200 space-y-4">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div><h3 class="font-extrabold text-slate-800 text-base">الربط السحابي بين النسخ الـ 3</h3><p class="text-xs text-slate-500">أدخل رابط Firebase Realtime Database للمزامنة اللحظية</p></div>
+        <span id="cloud-settings-status" class="text-xs font-extrabold px-3 py-1 rounded-full bg-slate-100 text-slate-600">غير مربوط أونلاين</span>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input type="url" id="cloud-db-url-input" placeholder="https://your-project-default-rtdb.firebaseio.com" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-left dir-ltr">
+        <button onclick="saveCloudDbUrl()" class="bg-blue-700 hover:bg-blue-800 text-white px-5 py-2 rounded-xl text-xs font-bold shrink-0">حفظ وتفعيل المزامنة</button>
+      </div>
+      <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2.5">
+        <p class="text-xs font-extrabold text-slate-700">روابط النسخ الثلاث:</p>
+        <div id="role-links-box" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/70 space-y-4">
+      <h3 class="font-extrabold text-slate-800">الأرقام السرية للنسخ الثلاث (PIN)</h3>
+      <div id="pins-settings-box" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+      <button onclick="saveAllPins()" class="bg-slate-900 hover:bg-slate-800 text-white px-5 py-2 rounded-xl text-xs font-bold">حفظ الأرقام السرية</button>
+    </div>
+    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/70 space-y-4">
+      <h3 class="font-extrabold text-slate-800">إعدادات الشعار والنسخ الاحتياطي</h3>
+      <div class="flex flex-wrap gap-2.5">
+        <label class="bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">تغيير شعار الشركة<input type="file" accept="image/*" onchange="uploadBrandLogo(event)" class="hidden"></label>
+        <button onclick="resetBrandLogo()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-2 rounded-xl text-xs font-bold">الشعار الافتراضي</button>
+        <button onclick="exportData()" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-bold">تنزيل نسخة</button>
+        <label class="bg-emerald-100 hover:bg-emerald-200 text-emerald-900 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">استعادة نسخة<input type="file" accept=".json" onchange="importData(event)" class="hidden"></label>
+        <button onclick="resetAllData()" class="bg-rose-100 hover:bg-rose-200 text-rose-700 px-4 py-2 rounded-xl text-xs font-bold">تصفير البيانات</button>
+      </div>
+    </div>
+    <div class="flex flex-wrap justify-between items-center gap-3">
+      <h2 class="text-xl font-extrabold text-slate-800">سجل الحركات العام</h2>
+      <select id="history-filter" onchange="renderHistory()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white">
+        <option value="all">كل الحركات</option><option value="وارد من إيجيبت فودز">وارد الشركة</option><option value="بيع جملة">بيع الجملة</option><option value="تحميل مندوب">تحميل مناديب</option><option value="فاتورة عميل مندوب">فواتير عملاء</option><option value="تحصيل آجل عميل">تحصيل آجل</option><option value="مرتجع راجع مندوب">راجع المناديب</option>
+      </select>
+    </div>
+    <div id="history-list" class="space-y-3"></div>
+  </section>
+</main>
+
+<nav id="admin-mobile-nav" class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 grid grid-cols-7 py-1.5 z-30 text-[9.5px] text-slate-500 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] print:hidden">
+  <button onclick="switchTab('dashboard')" id="mob-dashboard" class="mob-btn flex flex-col items-center justify-center py-1"><svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg><span>الرئيسية</span></button>
+  <button onclick="switchTab('prices')" id="mob-prices" class="mob-btn flex flex-col items-center justify-center py-1"><svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg><span>الأسعار</span></button>
+  <button onclick="switchTab('inbound')" id="mob-inbound" class="mob-btn flex flex-col items-center justify-center py-1"><svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg><span>الوارد</span></button>
+  <button onclick="switchTab('wholesale')" id="mob-wholesale" class="mob-btn flex flex-col items-center justify-center py-1"><svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg><span>الجملة</span></button>
+  <button onclick="switchTab('target')" id="mob-target" class="mob-btn flex flex-col items-center justify-center py-1"><svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg><span>الهدف</span></button>
+  <button onclick="switchTab('reps')" id="mob-reps" class="mob-btn flex flex-col items-center justify-center py-1"><svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span>المناديب</span></button>
+  <button onclick="switchTab('history')" id="mob-history" class="mob-btn flex flex-col items-center justify-center py-1"><svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span>السجل</span></button>
+</nav>
