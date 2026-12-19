@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>وكالة إيجيبت فودز | النظام المتكامل</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; background-color: #f1f5f9; color: #0f172a; }
+    .ef-gradient { background: linear-gradient(135deg, #0b1f4d 0%, #1b4cb7 100%); }
+    .nav-active { background-color: rgba(255, 255, 255, 0.18); border-bottom: 3px solid #f59e0b; color: #ffffff; }
+    .mob-active { color: #1b4cb7; font-weight: 800; }
+    .mob-active svg { stroke-width: 2.4; }
+  </style>
+</head>
+<body class="pb-24 md:pb-8">
+
+  <div id="print-area" class="hidden print:block p-6 bg-white text-black"></div>
+
+  <section id="login-screen" class="min-h-screen ef-gradient flex items-center justify-center p-4 print:hidden">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 md:p-8 shadow-2xl space-y-6">
+      <div class="text-center space-y-2">
+        <div id="login-logo-box" class="w-16 h-16 mx-auto rounded-2xl bg-slate-50 border border-slate-200 p-1.5 flex items-center justify-center shadow-sm overflow-hidden"></div>
+        <h1 class="text-2xl font-black text-blue-950">وكالة إيجيبت فودز</h1>
+        <p id="login-subtitle" class="text-xs font-bold text-slate-500">اختر النسخة وأدخل الرقم السري للدخول</p>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div id="login-role-wrapper">
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">اختر الحساب / النسخة</label>
+          <select id="login-account-select" class="w-full border border-slate-300 rounded-xl px-3 py-3 text-sm font-extrabold text-slate-800 bg-slate-50 focus:ring-2 focus:ring-blue-700 outline-none"></select>
+        </div>
+
+        <div id="login-locked-badge" class="hidden bg-blue-50 border border-blue-200 text-blue-900 p-3 rounded-xl text-center font-extrabold text-sm"></div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">الرقم السري (PIN)</label>
+          <input type="password" inputmode="numeric" id="login-pin" required placeholder="أدخل الرقم السري" class="w-full border border-slate-300 rounded-xl px-3 py-3 text-center text-xl font-black tracking-widest focus:ring-2 focus:ring-blue-700 outline-none">
+        </div>
+
+        <p id="login-error" class="hidden text-xs font-bold text-rose-600 text-center"></p>
+
+        <button type="submit" class="w-full ef-gradient text-white py-3.5 rounded-xl font-extrabold text-base shadow-lg hover:opacity-95 transition">
+          دخول للبرنامج
+        </button>
+      </form>
+
+      <div id="login-demo-hint" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-500 text-center leading-relaxed">
+        الأرقام الافتراضية: المدير (<b>9999</b>) • محمد جبالي (<b>1111</b>) • محمود إمام (<b>2222</b>)
+      </div>
+    </div>
+  </section>
+
+  <div id="app-shell" class="hidden">
+
+    <header class="ef-gradient text-white shadow-lg sticky top-0 z-30 print:hidden">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center gap-3">
+        <div class="flex items-center gap-3">
+          <div id="brand-logo-box" class="w-11 h-11 rounded-xl bg-white p-1 flex items-center justify-center shadow-md overflow-hidden shrink-0"></div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-extrabold text-sm md:text-lg tracking-tight">وكالة إيجيبت فودز</h1>
+              <span id="cloud-status-badge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-slate-900">حفظ محلي</span>
+            </div>
+            <p id="header-user-role" class="text-xs text-blue-200 font-semibold"></p>
+          </div>
+        </div>
+
+        <nav id="admin-desktop-nav" class="hidden md:flex items-center gap-1">
+          <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-blue-100 hover:bg-white/10 transition">الرئيسية</button>
+          <button onclick="switchTab('prices')" id="nav-prices" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-blue-100 hover:bg-white/10 transition">الأسعار</button>
+          <button onclick="switchTab('inbound')" id="nav-inbound" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-blue-100 hover:bg-white/10 transition">وارد الشركة</button>
+          <button onclick="switchTab('wholesale')" id="nav-wholesale" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-blue-100 hover:bg-white/10 transition">بيع الجملة</button>
+          <button onclick="switchTab('target')" id="nav-target" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-blue-100 hover:bg-white/10 transition">الهدف</button>
+          <button onclick="switchTab('reps')" id="nav-reps" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-blue-100 hover:bg-white/10 transition">المناديب</button>
+          <button onclick="switchTab('history')" id="nav-history" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-blue-100 hover:bg-white/10 transition">السجل</button>
+        </nav>
+
+        <button onclick="logout()" class="bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-xl text-xs font-bold shrink-0">
+          خروج
+        </button>
+      </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6 space-y-6 print:hidden">
+
+      <section id="tab-dashboard" class="tab-section hidden">
+        <div class="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
+          <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/60">
+            <h2 class="text-lg font-extrabold text-slate-800">رصيد المخزن</h2>
+            <span class="text-xs text-slate-500 font-bold">الوحدة: كرتونة</span>
+          </div>
+          <table class="w-full text-right">
+            <thead class="bg-blue-950 text-white text-sm">
+              <tr>
+                <th class="p-4 font-bold">الصنف</th>
+                <th class="p-4 font-bold text-left">الرصيد</th>
+              </tr>
+            </thead>
+            <tbody id="dashboard-stock-table" class="divide-y divide-slate-100 text-base"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-prices" class="tab-section hidden space-y-6">
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-800">قائمة الأسعار المعتمدة</h2>
+            <p class="text-xs text-slate-500">تحكم في أسعار الاستلام من الشركة، أسعار المناديب، وأسعار الجملة المباشرة</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="openAddProductModal()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl text-sm font-bold">+ إضافة صنف</button>
+            <button onclick="saveAllPrices()" class="bg-blue-700 hover:bg-blue-800 text-white px-5 py-2 rounded-xl text-sm font-bold shadow">حفظ جميع الأسعار</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-right">
+              <thead class="bg-blue-950 text-white text-xs">
+                <tr>
+                  <th class="p-3.5">الصنف</th>
+                  <th class="p-3.5">سعر الاستلام من الشركة</th>
+                  <th class="p-3.5">سعر المناديب</th>
+                  <th class="p-3.5">سعر الجملة المباشرة</th>
+                  <th class="p-3.5">ربح المندوب</th>
+                  <th class="p-3.5">ربح الجملة</th>
+                  <th class="p-3.5">حد التنبيه</th>
+                </tr>
+              </thead>
+              <tbody id="prices-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-inbound" class="tab-section hidden space-y-6">
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-800">استلام وارد الشركة (أذون العربيات)</h2>
+            <p class="text-xs text-slate-500">كل عربية تُسجل بإذن مستقل برقم تسلسلي على مستوى الشهر ويُضاف مبلغها للهدف تلقائياً</p>
+          </div>
+          <div class="bg-blue-950 text-white px-4 py-2 rounded-xl shadow-sm flex items-center gap-2">
+            <span class="text-xs text-blue-200">الإذن التالي:</span>
+            <span id="in-next-serial-badge" class="text-base font-black text-amber-400">إذن #1</span>
+            <span id="in-serial-month-badge" class="text-[11px] bg-white/15 px-2 py-0.5 rounded-md"></span>
+          </div>
+        </div>
+
+        <form onsubmit="submitInbound(event)" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/70 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ استلام العربية</label>
+              <input type="date" id="in-date" required onchange="updateInboundSerialPreview(); syncInboundFilterWithDate();" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-600 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">بيانات العربية / السائق</label>
+              <input type="text" id="in-vehicle" placeholder="مثال: عربية 1524 - السائق أحمد" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-600 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">رقم فاتورة الشركة (اختياري)</label>
+              <input type="text" id="in-invoice-no" placeholder="مثال: EF-4501" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-600 outline-none">
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-sm text-right">
+              <thead class="bg-slate-50 text-slate-700 text-xs">
+                <tr>
+                  <th class="p-3">الصنف</th>
+                  <th class="p-3">الكمية (كرتونة)</th>
+                  <th class="p-3">سعر الاستلام (ج)</th>
+                  <th class="p-3">الإجمالي (ج)</th>
+                </tr>
+              </thead>
+              <tbody id="inbound-items-table" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <div class="flex flex-col md:flex-row justify-between items-center gap-4 pt-2">
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
+              <input type="checkbox" id="in-update-prices" checked class="w-4 h-4 accent-blue-700">
+              تحديث "سعر الاستلام من الشركة" في قائمة الأسعار تلقائياً
+            </label>
+            <div class="flex flex-wrap items-center gap-4 w-full md:w-auto justify-between">
+              <div class="text-base font-extrabold text-slate-800">
+                مبلغ الإذن (يُضاف للهدف): <span id="inbound-total-preview" class="text-blue-700">0</span> ج
+                <span class="text-xs text-slate-500 font-semibold mr-2">(<span id="inbound-cartons-preview">0</span> كرتونة)</span>
+              </div>
+              <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white px-6 py-2.5 rounded-xl font-bold shadow">
+                تسجيل الإذن وإضافته للمخزن والهدف
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
+          <div class="p-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3 bg-slate-50/70">
+            <div>
+              <h3 class="font-extrabold text-slate-800 text-base">سجل أذون وارد الشركة</h3>
+              <p id="in-list-summary" class="text-xs text-slate-500 font-semibold mt-0.5"></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="month" id="in-filter-month" onchange="renderInboundList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
+              <select id="in-filter-scope" onchange="renderInboundList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
+                <option value="month">كل أذون الشهر</option>
+                <option value="day">اليوم المحدد فقط</option>
+              </select>
+              <select id="in-sort-order" onchange="renderInboundList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
+                <option value="asc">ترتيب تسلسلي (1، 2، 3...)</option>
+                <option value="desc">الأحدث أولاً</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-right">
+              <thead class="bg-blue-950 text-white text-xs">
+                <tr>
+                  <th class="p-3">رقم الإذن</th>
+                  <th class="p-3">التاريخ</th>
+                  <th class="p-3">العربية / الفاتورة</th>
+                  <th class="p-3">تفاصيل الأصناف المستلمة</th>
+                  <th class="p-3">إجمالي الكراتين</th>
+                  <th class="p-3">المبلغ المضاف للهدف</th>
+                  <th class="p-3 text-center">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="inbound-list-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-wholesale" class="tab-section hidden space-y-6">
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-800">صفحة بيع الجملة</h2>
+            <p class="text-xs text-slate-500">صفحة مستقلة لتسجيل فواتير ومبيعات الجملة بسعر الجملة المعتمد</p>
+          </div>
+          <div class="bg-emerald-800 text-white px-4 py-2 rounded-xl shadow-sm flex items-center gap-2">
+            <span class="text-xs text-emerald-200">الفاتورة التالية:</span>
+            <span id="ws-next-serial-badge" class="text-base font-black text-amber-300">فاتورة #1</span>
+            <span id="ws-serial-month-badge" class="text-[11px] bg-white/15 px-2 py-0.5 rounded-md"></span>
+          </div>
+        </div>
+
+        <form onsubmit="submitWholesale(event)" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/70 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ البيع</label>
+              <input type="date" id="ws-date" required onchange="updateWholesaleSerialPreview(); syncWholesaleFilterWithDate();" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-600 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">اسم العميل / تاجر الجملة</label>
+              <input type="text" id="ws-customer" required placeholder="مثال: الحاج سيد - جملة" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-600 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات (اختياري)</label>
+              <input type="text" id="ws-notes" placeholder="نقدي / آجل / ملاحظات" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-600 outline-none">
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-sm text-right">
+              <thead class="bg-slate-50 text-slate-700 text-xs">
+                <tr>
+                  <th class="p-3">الصنف</th>
+                  <th class="p-3">الكمية (كرتونة)</th>
+                  <th class="p-3">سعر الجملة (ج)</th>
+                  <th class="p-3">الإجمالي (ج)</th>
+                </tr>
+              </thead>
+              <tbody id="wholesale-items-table" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <div class="flex flex-col md:flex-row justify-between items-center gap-4 pt-2">
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
+              <input type="checkbox" id="ws-deduct-stock" checked class="w-4 h-4 accent-emerald-600">
+              خصم الكميات المباعة من رصيد المخزن
+            </label>
+            <div class="flex flex-wrap items-center gap-4 w-full md:w-auto justify-between">
+              <div class="text-base font-extrabold text-slate-800">
+                إجمالي الفاتورة: <span id="wholesale-total-preview" class="text-emerald-700">0</span> ج
+                <span class="text-xs text-slate-500 font-semibold mr-2">(<span id="wholesale-cartons-preview">0</span> كرتونة)</span>
+              </div>
+              <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2.5 rounded-xl font-bold shadow">
+                اعتماد وتسجيل فاتورة الجملة
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
+          <div class="p-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3 bg-slate-50/70">
+            <div>
+              <h3 class="font-extrabold text-slate-800 text-base">سجل فواتير بيع الجملة</h3>
+              <p id="ws-list-summary" class="text-xs text-slate-500 font-semibold mt-0.5"></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="month" id="ws-filter-month" onchange="renderWholesaleList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
+              <select id="ws-filter-scope" onchange="renderWholesaleList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
+                <option value="month">كل فواتير الشهر</option>
+                <option value="day">اليوم المحدد فقط</option>
+              </select>
+              <select id="ws-sort-order" onchange="renderWholesaleList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
+                <option value="asc">ترتيب تسلسلي (1، 2، 3...)</option>
+                <option value="desc">الأحدث أولاً</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-right">
+              <thead class="bg-emerald-900 text-white text-xs">
+                <tr>
+                  <th class="p-3">رقم الفاتورة</th>
+                  <th class="p-3">التاريخ</th>
+                  <th class="p-3">العميل / الملاحظات</th>
+                  <th class="p-3">الأصناف المباعة</th>
+                  <th class="p-3">إجمالي الكراتين</th>
+                  <th class="p-3">المبلغ</th>
+                  <th class="p-3 text-center">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="wholesale-list-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-target" class="tab-section hidde
